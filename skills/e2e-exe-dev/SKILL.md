@@ -173,7 +173,8 @@ Read a credential only after the operator chooses its matching method.
    ```
 
    `--gateway onecli|iron-proxy` picks the gateway on a seam ref ([below](#refs-on-the-gateway-seam));
-   an unknown value stops before any VM work; `--interactive` rejects it.
+   an unknown value stops before any VM work; `--interactive` forwards it to
+   `nanoclaw.sh --gateway-provider`.
 
    Keep `--result-file` on every live run so the report and sanitized evidence
    exist before the post-run retention choice. For an already authorized
@@ -319,227 +320,44 @@ file, which is removed after loading. `NANOCLAW_E2E_KEY_FILE` (or `--key-file`)
 selects the local key to upload; `NANOCLAW_E2E_ROOT` applies to standalone
 installer runs. The driver always uses `~/nanoclaw` on its VM.
 
-## Compatibility evidence
+## Gateway seam, gotchas and failures
 
-On **2026-09-12** a fresh exe.dev VM failed at the `onecli` step against
-NanoClaw `fd767d381fe5a1fea51373e4e8cb411da79880ec` with `Port 5432 is already
-in use` and nothing listening: the image had started shipping `/exe.dev/bin/sh`
-first on PATH (see the gotcha below). With the installer's system-shell
-preflight, a new fresh VM passed end to end against
-[`d96dde93db7a766531ca288190ca202ad473547e`](https://github.com/nanocoai/nanoclaw/tree/d96dde93db7a766531ca288190ca202ad473547e):
-the note line reported `/exe.dev/bin` removed from PATH, every step from
-`environment` to `verify` succeeded, `SERVICE_TYPE: nohup`, `PING: ok`, exit 0,
-about 3 minutes 20 seconds including OS bootstrap, and the VM was removed with
-`--rm`. NanoClaw itself pins `/bin/sh` in those steps from
-[nanocoai/nanoclaw#3776](https://github.com/nanocoai/nanoclaw/pull/3776), so
-later refs no longer depend on this preflight.
+Open a reference file only when its trigger applies; a passing default run
+needs none of them.
 
-Fresh and cached VM installations passed on **2026-09-10** against NanoClaw
-[`74224f62a6c08418acccc727114ab02f92e403bf`](https://github.com/nanocoai/nanoclaw/tree/74224f62a6c08418acccc727114ab02f92e403bf).
-Both produced real model replies, `SERVICE: running`, and successful final
-verification using the nohup fallback. The cached run reused OneCLI, the
-vault credential, Docker build layers and the existing agent wiring.
+| Read | When |
+|---|---|
+| [troubleshooting](references/troubleshooting.md) | Any nonzero exit or unexpected driver message: symptom, where to look, likely cause |
+| [gotchas](references/gotchas.md) | Before running ad-hoc commands on the VM, changing the installer or driver, or when a step fails for no visible reason |
+| [gateway seam](references/gateway-seam.md) | The ref has `setup/gateways/`, or the run passes `--gateway` |
+| [installer steps](references/installer-steps.md) | You need the NanoClaw source behind a step, or its order |
+| [compatibility evidence](references/compatibility-evidence.md) | Checking which NanoClaw refs passed live, and on what date |
 
-The fresh install passed with skill version `0.2.3`, but its subsequent
-snapshot returned driver exit `70`: exe.dev created the copy using a response
-shape that the driver did not recognize. Version `0.2.4` accepts that shape
-only when its source and destination names match the request. The corrected
-driver's live cached-copy run completed with exit `0`; offline regressions
-also cover snapshot confirmation and mismatched copy responses.
+Keep these in mind on every run:
 
-Older NanoClaw refs, including `2c754a2234390fcc597273cef6344d99e8ac03d0`,
-could fail verification after a successful ping when systemd's user bus was
-unavailable. The live-tested ref fixes this by consulting the nohup PID file
-when no service is found. Check the selected ref before assuming compatibility.
-
-## What the installer calls, and why each call is shaped that way
-
-Everything below is a wizard step or a script that already ships; the
-installer adds sequencing and assertions only.
-
-| # | Call | Source of truth |
-|---|---|---|
-| 1 | `bash setup.sh` | The launcher's prompt-free bootstrap (`nanoclaw.sh` runs it under a spinner): Node 22 via `setup/install-node.sh`, pnpm via corepack/npm, `pnpm install --frozen-lockfile`, native-module check |
-| 2 | `bash setup/install-docker.sh`, then `sg docker` re-exec if the socket is group-gated | `setup/container.ts` does the same for its own step; done once up front because the `onecli` step (a docker-compose install) needs the daemon first |
-| 3 | `--step environment` | Informational (`setup/environment.ts` never fails on a missing Docker) — kept for the log |
-| 4 | `--step onecli` \| `--reuse` \| `--remote-url <host>` — or, on the gateway seam, `--step gateway <kind>` (see below) | `setup/onecli.ts`; mode chosen the way `setup/auto.ts` chooses it (`NANOCLAW_ONECLI_API_HOST` → remote; existing install → reuse; else fresh `curl onecli.sh/install \| sh` + CLI from GitHub releases, pinned by `versions.json`) |
-| 5 | `--step auth --check`, then `--create --value <key>` only when `STATUS: missing` — or, on the gateway seam, a vault check + `--step gateway-auth claude` (see below) | `setup/auth.ts`; mirrors `runAuthStep`'s `anthropicSecretExists()` short-circuit |
-| 6 | `--step container` | `setup/container.ts`: local `docker build` (or pull when `.env` has `NANOCLAW_HARDENED_IMAGE=true`), then the in-container smoke test |
-| 7 | `--step mounts --empty` | The wizard's own args (`setup/auto.ts`); `skipped` on re-runs is fine |
-| 8 | `--step timezone --tz <zone>` | `setup/timezone.ts` validates with `isValidTimezone` and writes `TZ` to `.env` |
-| 9 | `--step service`, then `./start-nanoclaw.sh` iff `SERVICE_TYPE: nohup` | `setup/service.ts`: builds, **stamps the upgrade marker** (so the host's tripwire passes), installs a system unit as root / user unit otherwise / nohup wrapper without user systemd |
-| 10 | Wait for `data/cli.sock`, then `scripts/init-cli-agent.ts --display-name … --agent-name "E2E Agent" --folder e2e-agent` | `src/index.ts` finishes host migrations before opening the CLI socket. Only then run the initializer, which also migrates the DB, to create the `cli:local` scratch user, agent group and wiring without racing fresh host migrations. |
-| 11 | `pnpm --silent run chat ping` | `scripts/chat.ts`: exit 0 + reply = ok, 2 = socket unreachable, 3 = no reply within its 120 s stop; the auth-error patterns are the ones `agent-ping.ts` classifies. Stricter than `agent-ping.ts`: a failure notice is `agent_failure`, never ok — `chat.ts` exit 4 (it forwards the flag since nanocoai/nanoclaw#3980), or a new `messages_out` row to `cli/local` (what `chat.ts` prints) marked `failureNotice` (nanocoai/nanoclaw#3908) in any session `outbound.db`. When the runner may predate the marker (checkout without it, or `NANOCLAW_HARDENED_IMAGE=true`) or a DB cannot be read, the notice text "The agent run failed. Check the logs for details." or a first line starting `Error: ` (cores before #3746) also count |
-| 12 | `--step verify` | `setup/verify.ts`: `success` iff service running ∧ credentials present ∧ (groups > 0 ∨ wiring pending); exits 1 otherwise |
-
-Step output is parsed from the `=== NANOCLAW SETUP: <STEP> === … STATUS: … === END ===`
-block every step prints (`setup/status.ts`).
+- Prefix ad-hoc commands on the VM with `export PATH="$HOME/.local/bin:$PATH"`;
+  a non-interactive SSH shell does not have `pnpm`, `node` or `onecli` on PATH.
+- Treat a token as exposed once it has been in any log that left the machine:
+  rotate it and re-seed base VMs with `NANOCLAW_E2E_FORCE_AUTH=1`.
+- Keep the `e2e-agent` (the default); with no channel configured, `verify`
+  fails once its group is gone.
+- On a target that is not disposable, read the argv entry in
+  [gotchas](references/gotchas.md) before handing over a key: on refs before
+  the gateway seam the key is visible to `ps` for one step, and a pre-seeded
+  remote vault (`NANOCLAW_ONECLI_API_HOST`) avoids that.
+- Never build the VM hostname yourself; use the destination the driver prints.
 
 ### Refs on the gateway seam
 
 From [nanocoai/nanoclaw#3815](https://github.com/nanocoai/nanoclaw/pull/3815)
-onward the credential gateway is a seam (`setup/gateways/`): the `onecli` and
-`auth` steps are gone, `--step gateway <kind>` installs or reuses the selected
-gateway through its own `/add-<gateway>` skill, and `--step gateway-auth
-<provider>` connects the model credential. The installer detects
-`setup/gateways/step.ts` and switches to those steps; `NANOCLAW_E2E_GATEWAY`
-(driver flag `--gateway`) picks `onecli` (default) or `iron-proxy`.
-
-- **OneCLI**: the skill's auth flow has no prompt-free key path, so the
-  installer seeds the vault the way that flow's `saveSecret()` does
-  (`onecli secrets create --type anthropic --host-pattern api.anthropic.com`),
-  after the same presence check the old `auth --check` made.
-  `NANOCLAW_E2E_REQUIRE_EXISTING_AUTH` and `NANOCLAW_E2E_FORCE_AUTH` keep their
-  meaning. `NANOCLAW_E2E_ONECLI_MODE` is not consulted: the skill reuses a
-  healthy install, installs when absent, or uses the remote-gateway vars.
-- **Iron Proxy**: the credential reaches `gateway-auth` through the
-  environment of that one step. `--auth-method oauth` sets
-  `NANOCLAW_CLAUDE_CODE_OAUTH_TOKEN` (and, for cores without
-  [#3840](https://github.com/nanocoai/nanoclaw/pull/3840), also
-  `NANOCLAW_ANTHROPIC_API_KEY`, which the fixed flow recognises by prefix);
-  `api` sets only `NANOCLAW_ANTHROPIC_API_KEY`. Iron builds its proxy image
-  from source on first install (about 3 minutes on a 4-CPU VM) and starts Iron
-  Control on `127.0.0.1:10257`.
-- Cores before #3840 return from the gateway steps without a status block;
-  a zero exit is accepted there with a `note:` line, other steps need one.
-- `gateway` is the kind this run proved installed (null until proven) and
-  `requested_gateway` the request: after the `gateway` step the installer
-  checks the block's `GATEWAY:` field when present and, on every seam core,
-  the `NANOCLAW_GATEWAY_PROVIDER` stamp `installGateway` writes to `.env`;
-  after the `service` step it reads the service process's environment (or
-  the unit's `Environment=`, `EnvironmentFile=` and manager environment)
-  for another gateway, case-insensitively; a failed inspection or any
-  mismatch stops the run, recording the found kind.
-  An inherited `NANOCLAW_GATEWAY_PROVIDER` is unset first, because
-  `gateway-auth`, the credential store and the runtime prefer it over the
-  stamp. `gateway_seam` is true only once the seam's `gateway` step starts.
-
-Verified on **2026-09-16** against the stack tip
-`7b5eb18544aabb7dcfa3c6a09a7c1c2dfe232af3`: OneCLI + Claude and Iron Proxy +
-Claude both passed on one fresh exe.dev VM with real replies and
-`verify: success`. The Iron pass used an OAuth token; on that pre-#3840 core it
-had to be stored as `CLAUDE_CODE_OAUTH_TOKEN` by hand, which is what the
-`--auth-method oauth` handling above now does. A second fresh VM
-(`nc-gw3840-iron-oauth`) then passed this driver end to end with
-`--gateway iron-proxy --auth-method oauth` against a core with #3840
-(`44bfc117884232a6d1092024bc0a9f6e59bcb728`): status blocks from both gateway
-steps, `PING: ok`, `verify: success`, exit 0, sanitized evidence retained.
-Those runs predate the `gateway` result field. On **2026-09-22** both gateways
-passed the headless driver with Claude on nanoclaw
-`eaf071c567cebc25a2c9bb758fa73c3c1c3c4708` (#3818 head, cells A and B of the
-gateway-stack e2e), on fresh VMs, with real replies and `verify: success`.
-
-The public-wizard driver takes the same `--gateway` since the second 2026-09-22
-run and forwards it as `nanoclaw.sh --gateway-provider <kind>` (the product's
-own flag; the Advanced screen sets the same value). That is the route for the
-providers the headless installer cannot drive: OpenCode's backend picker and
-Codex's login are clack prompts with no prompt-free path. OpenCode through
-Iron ([nanocoai/nanoclaw#3825](https://github.com/nanocoai/nanoclaw/pull/3825))
-needs an HTTPS-on-443 model host with a DNS name (Iron's front proxy refuses
-plaintext and other ports) and mounts the read-only `gateway-trust` CA into
-the agent container; the wizard driver records whether an agent container
-carried that mount (`opencode_target_receipt.gateway_trust_mount_observed`).
-Codex device pairing under Iron records the adapter's own credential proof
-instead of a OneCLI listing. See [e2e-wizard](../e2e-wizard/SKILL.md#gateway-seam)
-for the seam-ref scenario and the cells C/D evidence. Still OneCLI-only:
-[e2e-macos](../e2e-macos/SKILL.md#choose-the-gateway-explicitly) and the
-Proxmox wizard adapter, which refuses a gateway selection rather than
-ignoring it.
-
-## Gotchas (each one cost a wrong assumption)
-
-- **`sh` on PATH may not be the system shell.** exe.dev images since
-  2026-09-09 put `/exe.dev/bin` first on PATH with their own `sh`, whose
-  builtin `lsof` always exits 0. NanoClaw's setup pipes downloaded installers
-  into `sh` (`setup/onecli.ts`, `setup/install-docker.sh`), so the OneCLI
-  installer's port probe reported every port as busy — `Port 5432 is already
-  in use (probably a local PostgreSQL)` with nothing listening, and the same
-  for `POSTGRES_PORT=5433`. The installer now drops the directory holding a
-  foreign `sh` from PATH before the first step (it prints a `note:` line) and
-  stops when no system shell exists at `/bin/sh` or `/usr/bin/sh`. The
-  product-side fix pins `/bin/sh` in those steps.
-- **The wizard is not headless.** `pnpm run setup:auto` prompts for start
-  mode, existing-install action and OneCLI reuse with no env bypass, and
-  `nanoclaw.sh` reads its root warning from `/dev/tty`. Only the step runner
-  (`setup/index.ts --step`) is prompt-free — that's why the installer is
-  built on it and never touches `nanoclaw.sh`/`setup:auto`.
-- **No user systemd ⇒ nothing starts.** `setupNohupFallback` writes
-  `start-nanoclaw.sh` and reports `SERVICE_LOADED: false`; it does not run
-  it. The installer starts it. exe.dev VMs are exactly this shape: systemd
-  is PID 1 but `systemctl --user` fails ("Failed to connect to bus"), so
-  `service` falls back to nohup. `verify.ts` used to check `nanoclaw.pid`
-  only when there was no systemd at all and reported `SERVICE: not_found`
-  here. The live-tested SHA above fixes this by checking the PID file whenever
-  no service is found; older NanoClaw refs may still have the limitation.
-- **A non-interactive SSH shell has no `~/.local/bin` on PATH** — `pnpm`,
-  `node`, `onecli` all live there. Prefix ad-hoc commands on the VM with
-  `export PATH="$HOME/.local/bin:$PATH"`; the installer does this itself.
-- **Treat the token as exposed once it has been in any log.** The installer
-  redacts `--value` in its own output, but the OAuth token is long-lived:
-  rotate it (revoke, `claude setup-token`) after a run whose logs left the
-  machine, and re-seed base VMs with `NANOCLAW_E2E_FORCE_AUTH=1`.
-- **Keep the agent, or `verify` fails.** The wizard deletes its `ping_test`
-  group after the ping (`scripts/delete-cli-agent.ts`) *before* running
-  `verify`, which then relies on a channel deferring its wiring. With no
-  channel configured that's `registeredGroups: 0` → `failed`. The installer
-  keeps `e2e-agent` (set `NANOCLAW_E2E_KEEP_AGENT=0` to delete it after the
-  ping; expect `verify` to fail then).
-- **The vault is not optional.** Spawn refuses without a gateway
-  contribution (`src/gateway-providers/onecli.ts`: "refusing to spawn
-  container without credentials"), and `onecli` is the only provider in
-  trunk. There is no API-key-in-env shortcut.
-- **Docker is the only driver.** `src/drivers/index.ts` ships `docker` alone;
-  `NANOCLAW_RUNTIME_DRIVER` set to anything else throws at startup.
-- **First container boot is 30–60 s** after the ping is sent; `chat.ts`
-  waits up to 120 s and the installer wraps it in `timeout 150`.
-- **`GITHUB_TOKEN` in the environment counts as a configured channel** in
-  `verify.ts` (`has()` reads `process.env`). The installer unsets it so the
-  report describes the install, not the shell.
-- **Egress the VM must have:** `deb.nodesource.com`, `get.docker.com`,
-  `onecli.sh`, `github.com` (OneCLI CLI release tarball), Docker Hub (base
-  image), `api.anthropic.com`. exe.dev VMs have a full network stack; locked-
-  down runners do not.
-- **The key is on argv for one process.** `auth --create --value` is how
-  `setup/auth.ts` accepts it (it then `execFileSync`s `onecli`, no shell), so
-  it is visible to `ps` on the VM for that step. Fine for a disposable VM;
-  use `NANOCLAW_ONECLI_API_HOST` with a pre-seeded remote vault if not.
-- **Don't synthesize the VM hostname.** `new --json` returns `vm_name` and
-  `ssh_dest`; the current `cp --json` response uses `name`, `source` and
-  `ssh_host`. The driver checks the requested destination name and, for that
-  copy format, the source name too. It also accepts the older `vm_name`
-  response shape. Modern destinations look like `<name>.exe.xyz`, legacy
-  ones like `vm+<name>@vm.exe.xyz`; the driver passes the returned destination
-  to SSH. It never falls back to `ls --json` to infer creation success.
-- **First contact blocks on the host-key prompt** in a non-interactive
-  shell with nothing visible. Every VM connection in the driver carries
-  `-o StrictHostKeyChecking=accept-new`.
-- **The lobby is not a shell.** `scp`/`sftp`/commands against `exe.dev`
-  fail; files go to the VM destination, and the driver uses
-  `ssh <vm> 'cat > file' < local` (exe.dev's documented scp-less path).
-- **exe.dev `--setup-script` is capped at 10 KiB** and runs at first boot,
-  before you can hand it a secret safely. The driver therefore SSHes in after
-  boot instead — no size limit, secrets over stdin.
-
-## Troubleshooting
-
-| Symptom | Look at | Likely cause |
-|---|---|---|
-| `setup.sh failed` | `logs/e2e/bootstrap.log` | apt/NodeSource unreachable, or `corepack enable` needed sudo and none was passwordless |
-| `docker socket still not accessible under sg docker` | `id -nG`, `ls -l /var/run/docker.sock` | daemon not started; run `sudo systemctl start docker` and re-run |
-| `onecli install failed` / `could_not_resolve_api_host` | `logs/e2e/onecli.log`, `logs/setup.log` | `onecli.sh` or GitHub releases blocked; `docker compose` missing from the Docker install |
-| `auth --check reported failed` | `onecli secrets list` on the VM | gateway not healthy on port 10254 |
-| `container step failed` | `logs/e2e/container.log` | Docker Hub pull blocked, or the smoke test failed inside the image |
-| exit `3` (no `data/cli.sock`) | `logs/nanoclaw.error.log` | host crashed at start — read the first ERROR; the upgrade tripwire is not it (`service` stamped the marker) |
-| exit `2` with an auth-error reply | the reply text in `logs/e2e/ping.out` | wrong or expired key in the vault; `onecli secrets` to fix, then re-run (auth step short-circuits, so delete the bad secret first). With Iron, an OAuth token stored as an API key shows the same symptom; use `--auth-method oauth` |
-| `invalid gateway` (exit `64`) | the `--gateway` value or `NANOCLAW_E2E_GATEWAY` in your shell | only `onecli` and `iron-proxy` exist; nothing was created |
-| `supports claude only` / `supervised-human-auth` (exit `1`/`64`) | the `--provider`/`--auth-method` pair | headless runs drive Claude only; other providers need `--interactive`, and Codex `device` also `--supervised-human-auth`; nothing was created |
-| `device pairing requested` in the driver output | `<result-file>.handoff` (private, `0600`) | Codex is waiting for you: open the link and enter the code within the wizard's 10-minute handoff window |
-| `result-identity-mismatch` on export after a green install | `logs/e2e/result.json` `gateway` on the VM vs. the driver's `--gateway` | the installer ran another gateway than requested (an inherited setting on a base VM, or a stale installer copy); the VM is kept |
-| exit `2`, `ping reply is NanoClaw's failure notice` | `logs/e2e/ping.out`, `logs/e2e/failure-notices.new`, `logs/nanoclaw.log` around the ping | the agent run failed and the runner sent its notice instead of a reply: usually a bad credential in the gateway (a provider error text is marked the same way), else read the container error in the log |
-| exit `1`/`66`, `empty or an unfilled placeholder` / `expected sk-ant-...` | the credential file you selected (do not paste it anywhere) | the file is a template or holds something other than an Anthropic API key (`sk-ant-api…`) or OAuth token (`sk-ant-oat…`); fill it or pass the right `--credential-file`; nothing was created |
-| exit `2`, no reply at all | `logs/nanoclaw.log` around the ping timestamp, `bin/ncl sessions list` | container failed to spawn (OneCLI "not applied"), or the agent errored — container logs are gone after exit, so check the outbound DB: `pnpm exec tsx scripts/q.ts data/v2-sessions/<group>/<session>/outbound.db "select * from messages_out"` |
-| `verify reported failed` after a green ping | the `SERVICE:` / `CREDENTIALS:` / `REGISTERED_GROUPS:` fields | agent deleted (`KEEP_AGENT=0`); or `SERVICE: not_found` on a nohup-started host — see the source-review limitation above |
-| `snapshot … creation was not confirmed` / `NAME creation was not confirmed` | the lobby response right above it | name taken, malformed response, or copy source/destination mismatch — check before retrying |
+onward the installer detects `setup/gateways/step.ts` and runs
+`--step gateway <kind>` and `--step gateway-auth <provider>` in place of the
+`onecli` and `auth` steps. `--gateway` (`NANOCLAW_E2E_GATEWAY`) picks `onecli`
+(default) or `iron-proxy`. With Iron, pass the `--auth-method` that matches the
+credential (`oauth` for an OAuth token, `api` for an API key), and expect about
+3 minutes for its first image build. A gateway mismatch stops the run. Providers
+other than Claude go through the public wizard with the same flag. Details:
+[gateway seam](references/gateway-seam.md).
 
 ## Teardown
 

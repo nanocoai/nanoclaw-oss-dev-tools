@@ -11,8 +11,8 @@ instead of being backfilled as releases.
 
 ## Unreleased
 
-Development milestone (plugin 0.14.0); supersedes the unreleased 0.11.0,
-0.12.0, 0.13.0 and 0.13.1 milestones and is not yet released.
+Development milestone (plugin 0.14.1); supersedes the unreleased 0.11.0,
+0.12.0, 0.13.0, 0.13.1 and 0.14.0 milestones and is not yet released.
 
 ### Added
 
@@ -129,6 +129,13 @@ Development milestone (plugin 0.14.0); supersedes the unreleased 0.11.0,
 
 ### Changed
 
+- `e2e-exe-dev` and `e2e-wizard` load less text on every use. Dated run
+  records, the installer step table, the gateway-seam details, gotchas and the
+  troubleshooting table moved, unchanged, into each skill's `references/`
+  folder; `SKILL.md` says when to open each one. `e2e-exe-dev/SKILL.md` drops
+  from 549 to 367 lines and `e2e-wizard/SKILL.md` from 543 to 436, both back
+  under the 500-line limit. `e2e-exe-dev` no longer says `--interactive`
+  rejects `--gateway`; the driver forwards it.
 - `typesafe-docs-drift` extractor fixes from the first release run
   (`v2026.10.1-rc.1`, where none of four DRIFT rows was a docs error): enums
   written as `[...CONSTANT]` are resolved from `src/` and an unreadable enum is
