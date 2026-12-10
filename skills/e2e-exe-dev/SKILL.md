@@ -211,6 +211,8 @@ Read a credential only after the operator chooses its matching method.
    `66` for an unreadable key, `69` for unconfirmed VM creation/reachability,
    `70` for unconfirmed snapshot creation, and `74` for local result writing/export failure;
    other command failures can return their own nonzero exit code.
+   On any nonzero exit, read [troubleshooting](references/troubleshooting.md)
+   before retrying or changing anything.
 
    After installer preflight, `logs/e2e/result.json` records pass/failure,
    exit code, tested commit, tracked changes present at start, phase, service
@@ -342,10 +344,12 @@ Keep these in mind on every run:
 - Keep the `e2e-agent` (the default); with no channel configured, `verify`
   fails once its group is gone.
 - On a target that is not disposable, read the argv entry in
-  [gotchas](references/gotchas.md) before handing over a key: on refs before
-  the gateway seam the key is visible to `ps` for one step, and a pre-seeded
-  remote vault (`NANOCLAW_ONECLI_API_HOST`) avoids that.
+  [gotchas](references/gotchas.md) before handing over a key: when the
+  installer seeds a OneCLI vault, the key is visible to `ps` for one step. A
+  pre-seeded remote vault (`NANOCLAW_ONECLI_API_HOST`) avoids that.
 - Never build the VM hostname yourself; use the destination the driver prints.
+- `ssh exe.dev` is the lobby, not a shell: `scp`, `sftp` and commands go to
+  the VM destination instead.
 
 ### Refs on the gateway seam
 

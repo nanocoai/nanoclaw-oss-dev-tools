@@ -95,7 +95,7 @@ distributed interactive exe.dev path has the OpenCode custom-endpoint pass
 below. A native macOS wizard install remains unqualified. Headless installation
 evidence remains with its own skills.
 
-On **2026-10-01** Claude `oauth` passed the seam route on fresh exe.dev VMs
+On **2026-10-01** Claude `oauth` passed the gateway-seam route on fresh exe.dev VMs
 against nanoclaw `1778edc0c3a1d3fd3578e24564eac3a4f4407e8d` with both
 `--gateway onecli` and `--gateway iron-proxy`; see
 [Gateway seam](../SKILL.md#gateway-seam).

@@ -133,9 +133,11 @@ Development milestone (plugin 0.14.1); supersedes the unreleased 0.11.0,
   records, the installer step table, the gateway-seam details, gotchas and the
   troubleshooting table moved, unchanged, into each skill's `references/`
   folder; `SKILL.md` says when to open each one. `e2e-exe-dev/SKILL.md` drops
-  from 549 to 367 lines and `e2e-wizard/SKILL.md` from 543 to 436, both back
+  from 549 to 371 lines and `e2e-wizard/SKILL.md` from 543 to 435, both back
   under the 500-line limit. `e2e-exe-dev` no longer says `--interactive`
-  rejects `--gateway`; the driver forwards it.
+  rejects `--gateway`; the driver forwards it. Two repository contract tests
+  now enforce the 500-line limit and check that every relative link and
+  heading anchor in the README, `docs/`, skill files and `references/` resolves.
 - `typesafe-docs-drift` extractor fixes from the first release run
   (`v2026.10.1-rc.1`, where none of four DRIFT rows was a docs error): enums
   written as `[...CONSTANT]` are resolved from `src/` and an unreadable enum is
