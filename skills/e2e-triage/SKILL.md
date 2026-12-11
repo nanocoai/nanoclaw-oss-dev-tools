@@ -156,4 +156,4 @@ NanoClaw setup APIs. Re-check their result documentation when those drivers chan
 
 The initial workflow was exercised against retained Windows recovery evidence
 from NanoClaw `705c6b9e627ac36a8b4bbc280e5804c6debf9a25`; see the
-[catalog](../../docs/skills-catalog.md#e2e-triage) for the dated validation and limits.
+[evidence page](../../docs/compatibility-evidence.md#e2e-triage) for the dated validation and limits.

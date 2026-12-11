@@ -188,15 +188,15 @@ for the exact host, guest and service configuration.
 Native macOS installations passed locally and over SSH on **2026-09-11**, with
 real model replies, running LaunchAgents and preserved existing services and
 gateway state. The SSH run used the host-readiness fix now merged in plugin
-version 0.4.1. See the [catalog's Mac evidence](docs/skills-catalog.md#e2e-macos)
-for exact configurations, the separate upstream migration-fix validation and
-remaining gaps.
+version 0.4.1. See the [Mac evidence](docs/compatibility-evidence.md#e2e-macos)
+for exact configurations and the separate upstream migration-fix validation;
+the [catalog](docs/skills-catalog.md#choose-a-skill) lists the remaining gaps.
 
 The public wizard passed in a fresh Proxmox LXC. Later supervised runs verified
 Codex device pairing and a visible Claude subscription login with retained-agent
 replies, provider identity, service and socket checks. The unattended Claude
 handoff remains unqualified after two bounded timeouts; see the
-[wizard evidence](docs/skills-catalog.md#e2e-wizard).
+[wizard evidence](docs/compatibility-evidence.md#e2e-wizard).
 
 Windows WSL2 and Docker Desktop passed a fresh public-wizard installation with a
 real reply and validated evidence. A 2026-09-14 requalification against current
@@ -206,7 +206,7 @@ After a full Windows reboot, Docker Desktop did not start within 132 seconds;
 launching it normally restored the same engine, the packaged environment
 qualification, the service/socket and a fresh retained-agent reply without a
 product repair. Automatic restart recovery remains unqualified; see the
-[Windows evidence](docs/skills-catalog.md#e2e-windows).
+[Windows evidence](docs/compatibility-evidence.md#e2e-windows).
 
 The shared terminal passed real HTTP/PTY tests and a macOS browser handoff with
 direct human and agent control of the same shell. Native Windows, WSL and remote
