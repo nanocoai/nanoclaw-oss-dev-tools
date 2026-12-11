@@ -12,6 +12,8 @@
 #   --credential-file  provider credential file (default legacy Anthropic path)
 #   --key-file  compatibility alias for --credential-file
 #   --base      clone this VM, keeping its data, vault and image cache
+#               (default: env NANOCLAW_E2E_BASE, headless runs only)
+#   --fresh     ignore NANOCLAW_E2E_BASE and start from a new VM
 #   --snapshot  on success, copy the tested VM to this new name
 #   --rm        guarded delete on success; requires validated --result-file evidence
 #   --cpu       CPU count (default 4)
@@ -41,7 +43,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REF=HEAD REPO="" KEY_FILE="${NANOCLAW_E2E_KEY_FILE:-$HOME/.nanoclaw-e2e/anthropic_key}"
-NAME="" BASE="" SNAPSHOT="" RM=0 CPU=4 MEMORY=8GB DISK=40GB
+NAME="" BASE="${NANOCLAW_E2E_BASE:-}" BASE_FLAG=0 FRESH=0 SNAPSHOT="" RM=0 CPU=4 MEMORY=8GB DISK=40GB
 RESULT_FILE="" INTERACTIVE=0 ARTIFACTS_DIR="" WIZARD_TIMEOUT=1200 SUPERVISED=0
 PROVIDER="" AUTH_METHOD="" PAYLOAD_REF="" OPENCODE_MODEL="" OPENCODE_BASE_URL="" OPENCODE_PROVIDER=""
 GATEWAY="${NANOCLAW_E2E_GATEWAY:-onecli}" GATEWAY_SELECTED=0
@@ -63,7 +65,8 @@ while [ $# -gt 0 ]; do
     --ref) REF="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --key-file|--credential-file) KEY_FILE="$2"; KEY_SELECTED=1; shift 2 ;;
-    --base) BASE="$2"; shift 2 ;;
+    --base) BASE="$2"; BASE_FLAG=1; shift 2 ;;
+    --fresh) FRESH=1; shift ;;
     --snapshot) SNAPSHOT="$2"; shift 2 ;;
     --rm) RM=1; shift ;;
     --cpu) CPU="$2"; shift 2 ;;
@@ -81,20 +84,36 @@ while [ $# -gt 0 ]; do
     --opencode-provider) OPENCODE_PROVIDER="$2"; shift 2 ;;
     --artifacts-dir) ARTIFACTS_DIR="$2"; shift 2 ;;
     --wizard-timeout) WIZARD_TIMEOUT="$2"; shift 2 ;;
-    -h|--help) sed -n '2,35p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,37p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) fail "unknown flag: $1" ;;
   esac
 done
+
+# NANOCLAW_E2E_BASE is an operator default for the fast cached path. A run that
+# must prove the fresh-machine steps passes --fresh; the wizard always does.
+# The --fresh/--base conflict is reported after an old result file has been
+# invalidated, so a stale pass cannot survive the usage error.
+BASE_CONFLICT=0 BASE_REQUESTED="" BASE_CLONED=""
+if [ "$FRESH" -eq 1 ]; then
+  [ "$BASE_FLAG" -eq 0 ] || BASE_CONFLICT=1
+  BASE=""
+elif [ "$INTERACTIVE" -eq 1 ] && [ "$BASE_FLAG" -eq 0 ] && [ -n "$BASE" ]; then
+  echo "[exe-run] ignoring NANOCLAW_E2E_BASE: the wizard scenario always starts fresh" >&2
+  BASE=""
+fi
+# Report the requested base in every failure report, but never an invalid
+# value: a mistyped variable must not be copied into a local file.
+if [[ "$BASE" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*$ ]]; then BASE_REQUESTED="$BASE"; fi
 
 command -v python3 >/dev/null || fail "python3 is required" 69
 RUN_ID="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
 COMMIT="" PHASE=preflight RESULT_EXPORTED=0
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 write_driver_result() {
-  python3 - "$RESULT_FILE" "$1" "$2" "$REF" "$COMMIT" "$PHASE" "$STARTED_AT" "$PROVIDER" "$AUTH_METHOD" "$AUTH_SOURCE_COMMIT" "$RUN_ID" "$GATEWAY" "$INTERACTIVE" <<'PY'
+  python3 - "$RESULT_FILE" "$1" "$2" "$REF" "$COMMIT" "$PHASE" "$STARTED_AT" "$PROVIDER" "$AUTH_METHOD" "$AUTH_SOURCE_COMMIT" "$RUN_ID" "$GATEWAY" "$INTERACTIVE" "$BASE_REQUESTED" "$BASE_CLONED" <<'PY'
 import datetime, json, os, sys, tempfile
 (path, status, rc, ref, commit, phase, started, provider, auth_method, auth_source_commit,
- run_id, gateway, interactive) = sys.argv[1:]
+ run_id, gateway, interactive, requested_base_vm, base_vm) = sys.argv[1:]
 result = {
     "schema_version": 1,
     "status": status,
@@ -110,6 +129,10 @@ result = {
     "auth_source_commit": auth_source_commit or None,
     "gateway": None,
     "requested_gateway": gateway,
+    # requested_base_vm is a valid requested name; base_vm is set only after
+    # the copy response confirms the clone.
+    "requested_base_vm": requested_base_vm or None,
+    "base_vm": base_vm or None,
     "run_id": run_id,
 }
 fd, temporary = tempfile.mkstemp(prefix=".e2e-result-", dir=os.path.dirname(os.path.abspath(path)))
@@ -169,6 +192,7 @@ if [ -n "$RESULT_FILE" ]; then
   write_driver_result running "" || fail "could not initialize local result: $RESULT_FILE" 74
   trap finish_driver_result EXIT
 fi
+[ "$BASE_CONFLICT" -eq 0 ] || fail "--fresh cannot be combined with --base"
 [ -n "$PROVIDER" ] && [ -n "$AUTH_METHOD" ] \
   || fail "--provider and --auth-method are required"
 [[ "$PROVIDER" =~ ^[a-z0-9]+([a-z0-9-]*[a-z0-9])?$ ]] || fail "invalid provider value"
@@ -365,7 +389,7 @@ print(dest)
 ' "$1" "$2"
 }
 
-echo "[exe-run] vm=$NAME ref=$REF commit=$COMMIT repo=$REPO gateway=$GATEWAY$([ "$INTERACTIVE" -eq 1 ] && echo " (wizard)")"
+echo "[exe-run] vm=$NAME ref=$REF commit=$COMMIT repo=$REPO base=${BASE:-(none)} gateway=$GATEWAY$([ "$INTERACTIVE" -eq 1 ] && echo " (wizard)")"
 PHASE=create
 if [ -n "$BASE" ]; then
   CREATED="$(ssh -o BatchMode=yes exe.dev cp "$BASE" "$NAME" --cpu="$CPU" --memory="$MEMORY" --disk="$DISK" --json)" \
@@ -377,6 +401,7 @@ fi
 printf '%s\n' "$CREATED" >&2
 HOST="$(printf '%s' "$CREATED" | created_host "$NAME" "$BASE")" \
   || fail "$NAME creation was not confirmed (name taken or invalid response); no VM will be contacted or removed" 69
+BASE_CLONED="$BASE"
 
 VM=(ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=5 "$HOST")
 PHASE=connect
@@ -596,7 +621,7 @@ elif [ -n "$RESULT_FILE" ]; then
         --exit-code "$RC" --provider "$PROVIDER" --auth-method "$AUTH_METHOD" \
         --auth-source-commit "$AUTH_SOURCE_COMMIT" --gateway "$GATEWAY" \
         --dev-tools-commit "$DEV_TOOLS_COMMIT" \
-        --harness-sha256 "$HARNESS_SHA256"; then
+        --harness-sha256 "$HARNESS_SHA256" ${BASE:+--base-vm "$BASE"}; then
       RESULT_EXPORTED=1
       echo "[exe-run] saved sanitized evidence: $ARTIFACTS_DIR"
     else

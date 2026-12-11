@@ -11,11 +11,18 @@ instead of being backfilled as releases.
 
 ## Unreleased
 
-Development milestone (plugin 0.14.1); supersedes the unreleased 0.11.0,
-0.12.0, 0.13.0, 0.13.1 and 0.14.0 milestones and is not yet released.
+Development milestone (plugin 0.15.0); supersedes the unreleased 0.11.0,
+0.12.0, 0.13.0, 0.13.1, 0.14.0 and 0.14.1 milestones and is not yet released.
 
 ### Added
 
+- `e2e-exe-dev` driver: `NANOCLAW_E2E_BASE` names a default base VM for
+  headless runs and `--fresh` ignores it for one run (`--fresh` with `--base`
+  is refused; wizard runs ignore the variable). The local result now records
+  `base_vm`, the cloned VM or `null`, so a cached pass is no longer reported
+  like a fresh install. A failure before the copy is confirmed records only
+  `requested_base_vm`. The driver prints `base=<name>` or `base=(none)` at
+  start.
 - `typesafe-triage` skill: a dry-run label triage of open nanocoai/nanoclaw
   issues and PRs through the TypeSafe System One API. One fan-out request per
   item (area, kind, priority, needs-repro or PR readiness), a confidence gate

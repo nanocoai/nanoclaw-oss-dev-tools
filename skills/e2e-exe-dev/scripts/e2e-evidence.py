@@ -315,7 +315,7 @@ def json_file(files, name, code):
 
 def collect(source, destination, result_path, credential_file, commit, run_id,
             exit_code, provider, auth_method, auth_source_commit,
-            dev_tools_commit, harness_sha256, gateway="onecli"):
+            dev_tools_commit, harness_sha256, gateway="onecli", base_vm=""):
     destination, result_path = Path(destination), Path(result_path)
     if destination.exists() or destination.is_symlink():
         reject("destination-exists")
@@ -409,6 +409,9 @@ def collect(source, destination, result_path, credential_file, commit, run_id,
                 output.write(content)
         os.rename(temporary, destination)
         result["artifacts"] = str(destination.resolve())
+        # Only the driver knows whether the VM was a copy of a base; a cached
+        # pass skips the fresh-machine steps, so the report must say so.
+        result["base_vm"] = base_vm or None
         write_json(result_path, result)
     finally:
         if temporary.exists():
@@ -442,6 +445,7 @@ def main(argv=None):
     collect_parser.add_argument("--gateway", default="onecli", choices=GATEWAYS)
     collect_parser.add_argument("--dev-tools-commit", default="")
     collect_parser.add_argument("--harness-sha256", required=True)
+    collect_parser.add_argument("--base-vm", default="")
     args = parser.parse_args(argv)
     try:
         if args.command == "export":
@@ -455,7 +459,7 @@ def main(argv=None):
                     args.credential_file, args.commit, args.run_id, args.exit_code,
                     args.provider, args.auth_method, args.auth_source_commit,
                     args.dev_tools_commit,
-                    args.harness_sha256, args.gateway)
+                    args.harness_sha256, args.gateway, args.base_vm)
             print("[e2e-evidence] sanitized headless evidence saved")
         return 0
     except EvidenceError as error:

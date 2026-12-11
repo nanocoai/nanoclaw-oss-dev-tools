@@ -896,6 +896,14 @@ exit "${MOCK_INSTALL_RC:-0}"
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(json.loads(self.result.read_text())['gateway'], 'onecli')
 
+    def test_wizard_ignores_the_environment_default_base(self):
+        self.fixture.env['NANOCLAW_E2E_BASE'] = 'base-vm'
+        run = self.run_driver('--rm')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('ignoring NANOCLAW_E2E_BASE', run.stderr)
+        self.assertFalse(any(call[:2] == ['exe.dev', 'cp'] for call in self.fixture.calls()))
+        self.assertEqual(json.loads(self.result.read_text())['mode'], 'wizard')
+
     def test_wizard_gateway_mismatch_blocks_export_and_keeps_the_vm(self):
         self.fixture.env['MOCK_WRONG_GATEWAY'] = 'onecli'
         run = self.run_driver('--gateway', 'iron-proxy', '--rm')

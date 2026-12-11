@@ -362,6 +362,88 @@ sys.exit(subprocess.run(["bash", "-c", " ".join(args)], env=remote_env).returnco
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertTrue((self.vm / "observed.json").exists())
 
+    def test_environment_default_base_is_cloned_and_labelled(self):
+        self.git("clone", str(self.origin), str(self.vm / "nanoclaw"))
+        self.env["NANOCLAW_E2E_BASE"] = "base-vm"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--result-file", str(result_file))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("base=base-vm", run.stdout)
+        self.assertTrue(any(call[:4] == ["exe.dev", "cp", "base-vm", "test-vm"] for call in self.calls()))
+        self.assertFalse(any(call[:2] == ["exe.dev", "new"] for call in self.calls()))
+        self.assertEqual(json.loads(result_file.read_text())["base_vm"], "base-vm")
+
+    def test_fresh_overrides_the_environment_default_base(self):
+        self.env["NANOCLAW_E2E_BASE"] = "base-vm"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--fresh", "--result-file", str(result_file))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("base=(none)", run.stdout)
+        self.assertTrue(any(call[:2] == ["exe.dev", "new"] for call in self.calls()))
+        self.assertFalse(any(call[:2] == ["exe.dev", "cp"] for call in self.calls()))
+        result = json.loads(result_file.read_text())
+        self.assertIn("base_vm", result)
+        self.assertIsNone(result["base_vm"])
+
+    def test_base_flag_overrides_the_environment_default(self):
+        self.git("clone", str(self.origin), str(self.vm / "nanoclaw"))
+        self.env["NANOCLAW_E2E_BASE"] = "env-base"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--base", "base-vm", "--result-file", str(result_file))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(any(call[:3] == ["exe.dev", "cp", "base-vm"] for call in self.calls()))
+        self.assertEqual(json.loads(result_file.read_text())["base_vm"], "base-vm")
+
+    def test_fresh_and_base_together_stop_before_any_vm_work(self):
+        result_file = self.root / "result.json"
+        result_file.write_text(json.dumps({"status": "pass", "exit_code": 0}))
+        run = self.run_driver("--fresh", "--base", "base-vm", "--result-file", str(result_file))
+        self.assertEqual(run.returncode, 64, run.stderr)
+        self.assertIn("--fresh cannot be combined with --base", run.stderr)
+        self.assertEqual(self.calls(), [])
+        result = json.loads(result_file.read_text())
+        self.assertEqual((result["status"], result["exit_code"]), ("failed", 64))
+        self.assertIsNone(result["requested_base_vm"])
+
+    def test_invalid_environment_base_name_stops_before_any_vm_work(self):
+        self.env["NANOCLAW_E2E_BASE"] = "bad name;rm"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--result-file", str(result_file))
+        self.assertEqual(run.returncode, 64, run.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertNotIn("bad name", result_file.read_text())
+
+    def test_unconfirmed_copy_is_reported_as_requested_not_cloned(self):
+        self.env["NANOCLAW_E2E_BASE"] = "base-vm"
+        self.env["MOCK_CREATED"] = "name test-vm is not available"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--result-file", str(result_file))
+        self.assertEqual(run.returncode, 69, run.stderr)
+        result = json.loads(result_file.read_text())
+        self.assertEqual(result["requested_base_vm"], "base-vm")
+        self.assertIsNone(result["base_vm"])
+
+    def test_confirmed_clone_is_named_in_a_later_driver_failure(self):
+        self.git("clone", str(self.origin), str(self.vm / "nanoclaw"))
+        self.env["NANOCLAW_E2E_BASE"] = "base-vm"
+        self.env["MOCK_WRONG_COMMIT"] = "1"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--result-file", str(result_file))
+        self.assertEqual(run.returncode, 74, run.stderr)
+        result = json.loads(result_file.read_text())
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual((result["requested_base_vm"], result["base_vm"]), ("base-vm", "base-vm"))
+
+    def test_early_failure_report_keeps_the_requested_base(self):
+        self.env["NANOCLAW_E2E_BASE"] = "base-vm"
+        result_file = self.root / "result.json"
+        run = self.run_driver("--key-file", str(self.root / "missing-key"), "--result-file", str(result_file))
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(self.calls(), [])
+        result = json.loads(result_file.read_text())
+        self.assertEqual(result["requested_base_vm"], "base-vm")
+        self.assertIsNone(result["base_vm"])
+
     def test_base_uses_requested_repository(self):
         self.git("clone", str(self.origin), str(self.vm / "nanoclaw"))
         latest = self.commit_change("fork-only")
