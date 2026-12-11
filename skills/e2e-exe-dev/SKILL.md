@@ -267,6 +267,30 @@ Read a credential only after the operator chooses its matching method.
    at the requested repository and exact SHA; tracked edits in a base
    checkout cause a failure instead of being overwritten.
 
+   To make the base the default for headless runs, set it once:
+   `export NANOCLAW_E2E_BASE=my-nanoclaw-e2e-base`. `--base` overrides the
+   variable and `--fresh` ignores it for one run. Wizard runs always start
+   fresh and ignore it.
+
+   A cached pass does not prove the fresh-machine steps, because they are
+   reused or short-circuited on a base. Start fresh when the tested change
+   touches install or image code. In a NanoClaw checkout, compare the commit
+   the base was baked from with the commit the driver tests (not whatever
+   `HEAD` happens to be). This lists such files; empty output means the base
+   is fine. If you do not know the base's commit, start fresh:
+
+   ```bash
+   git diff --name-only <base-commit> <tested-commit> -- setup setup.sh \
+     nanoclaw.sh container package.json pnpm-lock.yaml versions.json
+   ```
+
+   The driver prints `base=<name>` or `base=(none)`. The local headless
+   result file records `base_vm`: the cloned VM once the copy is confirmed,
+   or `null` for a fresh one. A failure before that point shows only
+   `requested_base_vm` (a driver failure report carries both fields). The archived `result.json` inside the artifacts
+   directory comes from the VM and has no base label. Say which one it was in
+   the report.
+
 4. **Poke at it.** `ssh <ssh_dest>` (printed at the end; `ssh exe.dev ls
    --json` lists it), then in `~/nanoclaw`: `pnpm run chat hi`,
    `bin/ncl groups list`, `tail -f logs/nanoclaw.log`.
