@@ -176,7 +176,7 @@ and setup commands, with no credentials or VMs.
 Fresh and cached live installations were verified on **2026-09-10** at NanoClaw
 commit [`74224f62`](https://github.com/nanocoai/nanoclaw/commit/74224f62a6c08418acccc727114ab02f92e403bf).
 Both produced real model replies and passed final service verification. See the
-[compatibility evidence](skills/e2e-exe-dev/SKILL.md#compatibility-evidence), including
+[compatibility evidence](skills/e2e-exe-dev/references/compatibility-evidence.md), including
 the copy-response fix found during that run. Re-check compatibility when NanoClaw's
 setup code changes.
 
