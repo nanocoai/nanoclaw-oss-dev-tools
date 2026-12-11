@@ -14,16 +14,8 @@ issue and PR labels from the TypeSafe decision API without writing to GitHub.
 Installed skill copies must be updated separately, and the manifest version
 does not imply a tagged GitHub release.
 
-The host-readiness fix merged in
-[PR 6](https://github.com/nanocoai/nanoclaw-oss-dev-tools/pull/6) and includes the
-successful SSH qualification described below.
-
-OpenCode OpenRouter/DeepSeek and custom/self-hosted API-key wizard support
-has offline coverage. On 2026-09-15, a fresh exe.dev run passed the full public
-wizard through an operator-supplied OpenAI-compatible endpoint, including the
-retained reply, provider, service, socket and sanitized evidence checks. An earlier
-attempt exposed a harness tool-path bug and remains a retained failure. See the
-[OpenCode workflow](../skills/e2e-wizard/SKILL.md#opencode) for flags and limits.
+Dated live runs and validation records are in
+[compatibility evidence](compatibility-evidence.md).
 
 ## Choose a skill
 
@@ -43,7 +35,7 @@ attempt exposed a harness tool-path bug and remains a retained failure. See the
 The shared baseline for the three headless skills tested NanoClaw
 [`74224f62a6c08418acccc727114ab02f92e403bf`](https://github.com/nanocoai/nanoclaw/commit/74224f62a6c08418acccc727114ab02f92e403bf).
 The later Mac run against the upstream migration fix is recorded separately
-below. These are exact-configuration results, not blanket compatibility claims.
+in the [Mac evidence](compatibility-evidence.md#e2e-macos). These are exact-configuration results, not blanket compatibility claims.
 
 ## Shared workflow and acceptance
 
@@ -102,10 +94,7 @@ operator machine; the shared installer on the target.
 - Failed runs are retained. Removal after success is opt-in with the documented
   flag and requires a locally validated evidence bundle, matching run marker,
   inactive harness, verified JSON-inventory absence and teardown receipt.
-- Live fresh/cached runs used the nohup fallback. A snapshot-response mismatch
-  found during the fresh run was fixed in version 0.2.4 and the corrected live
-  cached-copy run exited successfully. Preserve that distinction when citing
-  the earlier run.
+- Dated live evidence: [exe.dev runs](compatibility-evidence.md#e2e-exe-dev).
 
 Use it for clean install reproduction and cached VM iteration. Follow the
 [full workflow and evidence](../skills/e2e-exe-dev/SKILL.md#workflow) for flags,
@@ -136,9 +125,7 @@ installer from the sibling exe.dev skill.
 - Cleanup is offered only after durable evidence. It requires a separately
   authorized exact CT, a fresh marker/controller recheck, absence verification
   and a local teardown receipt; it never includes the Proxmox host or other guests.
-- Live evidence: Proxmox VE 9.2.18, kernel 7.0.14-16-pve, Debian 13.6 template,
-  real model reply, final verification and active `systemd-user` service in
-  about four minutes.
+- Dated live evidence: [Proxmox run](compatibility-evidence.md#e2e-proxmox).
 
 See the [workflow and compatibility evidence](../skills/e2e-proxmox/SKILL.md).
 Merged in [PR 4](https://github.com/nanocoai/nanoclaw-oss-dev-tools/pull/4).
@@ -165,35 +152,7 @@ installer.
   peer services and the global `ncl` link.
 - Cleanup is offered after durable evidence for the run-owned checkout and
   LaunchAgent only; shared host, Docker, OneCLI and unrelated services remain outside it.
-- Local evidence: macOS 26.6.1 / arm64, Docker Desktop and Node 26.8.1; real reply,
-  successful verification and passing preservation checks in about 65 seconds.
-  The checkout and service were retained.
-- SSH evidence: Apple M4 Pro / 24 GiB, macOS 26.6.2 / arm64, Node 26.8.2 and
-  Docker Desktop with local Docker Engine 29.7.2. A fresh checkout with warm
-  caches passed in about 44 seconds at the same NanoClaw commit, including a
-  real reply, service verification and shared-state preservation.
-- The first SSH attempt exposed concurrent SQLite migrations between the
-  starting host and `init-cli-agent.ts`. It failed before any model probe.
-  The shared installer now waits for the CLI socket before initializing the
-  agent; NanoClaw opens that socket after completing host migrations. The
-  original failed installation was retained and a separate fresh installation
-  passed, without changing NanoClaw source or repairing its database manually.
-  That installer is now merged in **0.4.1** through
-  [PR 6](https://github.com/nanocoai/nanoclaw-oss-dev-tools/pull/6). Its SHA-256 is
-  `90aa14c0811c06b95c04a45471cc59a2961f57563eab68723b7794fc4e0d51a8`.
-
-A separate SSH run on the same M4 Pro passed in about **50 seconds** against
-NanoClaw [PR 3766](https://github.com/nanocoai/nanoclaw/pull/3766), exact commit
-[`1d5179b28ce7b76afef6a23b7c21f981e51cfdad`](https://github.com/nanocoai/nanoclaw/commit/1d5179b28ce7b76afef6a23b7c21f981e51cfdad).
-It used the original installer ordering from tools commit
-[`04500814`](https://github.com/nanocoai/nanoclaw-oss-dev-tools/commit/04500814d4a650b055fc5bd2b2ed0fba3745189c),
-before the readiness fix. It returned a real reply, passed verification and
-preserved the three existing services and three running containers. Both
-deterministic cross-process migration regressions also passed on that Mac:
-a fresh database and an existing database with a pending migration. The live
-  install logs do not prove migration overlap; those regressions provide the
-  direct race coverage. PR 3766 has since merged with that tested commit as its
-  head; the qualification used warm prerequisites and caches.
+- Dated live evidence: [local and SSH Mac runs](compatibility-evidence.md#e2e-macos).
 
 See the [workflow and validation](../skills/e2e-macos/SKILL.md). Merged in
 [PR 5](https://github.com/nanocoai/nanoclaw-oss-dev-tools/pull/5) on 2026-09-11.
@@ -226,51 +185,7 @@ with the matching lifecycle skill installed alongside `e2e-wizard`.
   matching vault entry and a retained session whose effective provider resolves
   to the selected provider through NanoClaw's exact installed resolver, in
   addition to all normal acceptance checks.
-- On 2026-09-13, Codex device pairing passed in a fresh Debian 13.6 Proxmox LXC
-  using tooling `7200211d9c86592a25e66694451b6e503202f014`, NanoClaw core
-  `3f9ed607b7e7a4872747295f75286f1c377d7c33`, and [PR #3792](https://github.com/nanocoai/nanoclaw/pull/3792)
-  payload `b6faffcfd83ee477ed8f477724985c78cce450eb`. All 22 provider files matched,
-  the pinned `@openai/codex@0.146.0` fallback ran without a host CLI, and device
-  sign-in, vault registration, a retained Codex-agent reply, systemd user service
-  and socket checks passed. An earlier harness timeout remains a failed,
-  retained attempt. Later split-chunk and owning-remote transport fixes have
-  offline coverage; they were not part of this recorded live run.
-- On 2026-09-13, Claude subscription sign-in passed through a shared visible
-  real PTY on a fresh Debian 13.6 Proxmox LXC at NanoClaw core
-  `3f9ed607b7e7a4872747295f75286f1c377d7c33`. A human completed authorization
-  directly in the terminal; one Anthropic vault entry, the retained answer to
-  `350 * 193`, saved session history, service identity and the CLI socket after
-  logout were independently verified. Null group and session provider fields
-  resolved to Claude through the installed resolver. This qualifies the visible
-  manual public-wizard flow; the unattended handoff remains unqualified after
-  two retained timeouts.
-- On 2026-09-15, OpenCode passed twice on fresh exe.dev VMs at NanoClaw
-  `1100f83f57e0b61b60efabea3ec4f8360535b7b4` with an `openai/<model>` id
-  through an operator-supplied OpenAI-compatible endpoint and an API-key file.
-  The endpoint and model are the operator's choice, not a harness default. The bundled
-  payload (37 files) matched the source, the saved endpoint/model defaults and
-  the retained agent's effective OpenCode provider were verified, and the agent
-  answered the random arithmetic challenge. The first attempt's product setup
-  succeeded but the harness verifier could not find `pnpm` installed by the
-  child wizard; that run remains a retained failure. The corrected verifier
-  passed on the second fresh VM. OpenRouter/DeepSeek backends and the Proxmox
-  and Windows launchers have offline coverage only.
-- Live qualification: a fresh unprivileged Debian 13 LXC under Proxmox VE 9.2.18
-  passed against an earlier candidate of NanoClaw
-  [PR 3767](https://github.com/nanocoai/nanoclaw/pull/3767), exact commit
-  [`705c6b9e627ac36a8b4bbc280e5804c6debf9a25`](https://github.com/nanocoai/nanoclaw/commit/705c6b9e627ac36a8b4bbc280e5804c6debf9a25).
-  The tested candidate completed in about five minutes, with a retained-agent
-  reply and a verified systemd user service. No product step failed or was
-  repaired by the driver; a nonfatal `pkttyagent` diagnostic was recorded. Later
-  registry-ref and directory-collision follow-ups in the merged PR were not part
-  of that run.
-- Additional live evidence: a fresh Ubuntu run exercised NanoClaw
-  [PR 3768](https://github.com/nanocoai/nanoclaw/pull/3768) at exact commit
-  [`8d75571abfcf2486ceeef9b302ddc21ca69955b1`](https://github.com/nanocoai/nanoclaw/commit/8d75571abfcf2486ceeef9b302ddc21ca69955b1).
-  A task-only adapter verified that the nohup process survived terminal exit;
-  the distributed harness now carries equivalent owned-launcher, PID, entrypoint
-  and socket checks with offline coverage. The merged PR's later channel-restart
-  change was not exercised by that run.
+- Dated live evidence: [wizard runs](compatibility-evidence.md#e2e-wizard).
 
 See the [scenario, acceptance rules and compatibility evidence](../skills/e2e-wizard/SKILL.md).
 A passing headless installation does not qualify the interactive wizard.
@@ -295,21 +210,7 @@ run inside the dedicated WSL2 distribution from the NanoClaw checkout.
   records Windows template capture, clone identity, per-user WSL registration,
   Docker integration and credential handling. VM provisioning is not automated
   by this runner; the tested template still needs first-boot console assistance.
-- Release requalification on **2026-09-14** used NanoClaw
-  [`3f9ed607`](https://github.com/nanocoai/nanoclaw/commit/3f9ed607b7e7a4872747295f75286f1c377d7c33)
-  and dev-tools candidate
-  [`075f7428`](https://github.com/nanocoai/nanoclaw-oss-dev-tools/commit/075f74285d8e0cc3f54a84e7012d0d09c1e36646).
-  Windows 11 Enterprise Evaluation 25H2, Ubuntu 24.04.4, WSL 2.7.14,
-  Docker Desktop 4.90.0 and engine 29.7.2 passed the unchanged public wizard in
-  about 10 minutes with Claude OAuth, a retained-agent reply, final verification,
-  service/socket proof and an independently revalidated 20-file sanitized export.
-  The same installed agent replied after the setup terminal closed. A WSL-only
-  termination still left the service/socket unavailable after 60 seconds. After
-  a full Windows reboot, Docker Desktop was absent at 132 seconds; launching it
-  normally restored the same engine, the packaged environment qualification,
-  the service/socket and a fresh retained-agent reply without a product repair.
-  This qualifies manual full-reboot recovery for that exact configuration, while
-  WSL-only and automatic Docker-start recovery remain unqualified.
+- Dated live evidence: [Windows requalification](compatibility-evidence.md#e2e-windows).
 
 
 ## e2e-triage
@@ -332,19 +233,8 @@ runtime or GitHub dependency to the shell/Python test drivers.
 - Produces final recommendations and local issue/comment drafts; public submission
   requires authorization for the concrete content and destination.
 
-Validation on **2026-09-12** used the retained Windows run at NanoClaw
-`705c6b9e627ac36a8b4bbc280e5804c6debf9a25`, without rerunning or repairing it.
-Live research found related [issue 2513](https://github.com/nanocoai/nanoclaw/issues/2513),
-and [PR 3027](https://github.com/nanocoai/nanoclaw/pull/3027) describing the same WSL2
-host-side `EISDIR` failure. That PR was open, unmerged and conflicting on follow-up
-inspection; its candidate fix was not tested here. The recommendation is to
-rebase or port the applicable change, review it, then test the resulting revision
-against current `main`. [PR 2854](https://github.com/nanocoai/nanoclaw/pull/2854) was closed
-without merge, so it was not treated as an available fix. The current NanoClaw
-bug form and contribution rules were inspected at
-`74224f62a6c08418acccc727114ab02f92e403bf`, and a local field mapping was prepared.
-This is manual workflow validation with live reads, not a fresh E2E installation
-or automated proof of future agent behavior. No issue or comment was posted.
+Dated validation and its limits:
+[triage validation](compatibility-evidence.md#e2e-triage).
 
 ## typesafe-docs-drift
 
@@ -442,18 +332,10 @@ wizard requires its chosen `e2e-exe-dev` or `e2e-proxmox` lifecycle companion.
 The driver expects the shared installer in the sibling skill directory unless
 an explicit installer path is supplied.
 
-The native-Mac delivery passed 86 offline tests, including 24 Mac-specific
-tests. The readiness fix brought the suite to **88 tests**, with both new
-regressions failing before the fix. Its
-[hosted CI run](https://github.com/nanocoai/nanoclaw-oss-dev-tools/actions/runs/34616868865)
-passed on Ubuntu and macOS. These checks simulate infrastructure and exercise
-parsing, transport, ownership, timeouts and result validation; the live records
-above provide the model/service proof. The current suite contains **205 tests**;
-it passed in
-[CI on Linux and macOS](https://github.com/nanocoai/nanoclaw-oss-dev-tools/actions/runs/34792207939).
-Coverage includes
-real PTY redraws, cancellation and process cleanup, strict proof rejection,
-archive handling, runtime evidence and repository metadata contracts.
+Offline tests simulate infrastructure and exercise parsing, transport,
+ownership, timeouts and result validation; live records provide the
+model/service proof. Earlier suite sizes and CI runs are in the
+[suite history](compatibility-evidence.md#offline-suite-history).
 
 Recheck compatibility after NanoClaw setup changes. Record the tools revision,
 full NanoClaw commit, target OS/architecture, access mode, result JSON and live

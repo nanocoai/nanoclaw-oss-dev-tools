@@ -138,7 +138,7 @@ in about 50 seconds with warm caches and the original installer ordering.
 Real reply, LaunchAgent verification and preservation checks passed. Both
 deterministic cross-process migration regressions passed on that Mac too;
 the live logs alone do not establish concurrent migration overlap. See the
-[catalog's Mac evidence](skills-catalog.md#e2e-macos) for the tools revision
+[Mac evidence](compatibility-evidence.md#e2e-macos) for the tools revision
 and the distinction between the readiness fix and upstream migration coverage.
 
 Intel/older-macOS compatibility, cold prerequisite setup and recovery after

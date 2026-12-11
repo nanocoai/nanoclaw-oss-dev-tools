@@ -136,6 +136,9 @@ Development milestone (plugin 0.15.0); supersedes the unreleased 0.11.0,
 
 ### Changed
 
+- Dated live-run and validation records moved from `docs/skills-catalog.md`
+  to the new `docs/compatibility-evidence.md`, word for word. The catalog keeps
+  its one-line evidence summaries and links to the full records.
 - `e2e-exe-dev` and `e2e-wizard` load less text on every use. Dated run
   records, the installer step table, the gateway-seam details, gotchas and the
   troubleshooting table moved, unchanged, into each skill's `references/`
