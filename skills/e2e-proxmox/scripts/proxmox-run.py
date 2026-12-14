@@ -75,7 +75,8 @@ def atomic_json(path, data):
 def command(args, *, data=None, capture=True, timeout=120):
     try:
         return subprocess.run(
-            args, input=data, stdout=subprocess.PIPE if capture else None,
+            args, input=data, stdin=subprocess.DEVNULL if data is None else None,
+            stdout=subprocess.PIPE if capture else None,
             stderr=subprocess.PIPE if capture else None, timeout=timeout,
             check=False,
         )

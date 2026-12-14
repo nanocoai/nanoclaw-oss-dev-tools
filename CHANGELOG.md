@@ -11,8 +11,14 @@ instead of being backfilled as releases.
 
 ## Unreleased
 
-Development milestone (plugin 0.15.0); supersedes the unreleased 0.11.0,
-0.12.0, 0.13.0, 0.13.1, 0.14.0 and 0.14.1 milestones and is not yet released.
+Development milestone (plugin 0.15.1); supersedes the unreleased 0.11.0,
+0.12.0, 0.13.0, 0.13.1, 0.14.0, 0.14.1 and 0.15.0 milestones and is not yet released.
+
+### Fixed
+
+- The Proxmox command helper closes stdin when there is no payload, so its
+  non-interactive commands and the wizard adapter finish even when the test
+  runner leaves an input pipe open. Explicit payloads still reach the child.
 
 ### Added
 
