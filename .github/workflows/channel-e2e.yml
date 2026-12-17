@@ -86,7 +86,7 @@ jobs:
 
       - name: Configure 1Password service account
         if: steps.refs.outputs.needed == 'true'
-        uses: 1password/load-secrets-action/configure@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
+        uses: 1password/load-secrets-action/configure@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 
@@ -96,7 +96,7 @@ jobs:
       - name: Load secrets from 1Password
         if: steps.refs.outputs.needed == 'true'
         continue-on-error: true
-        uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: true
 
